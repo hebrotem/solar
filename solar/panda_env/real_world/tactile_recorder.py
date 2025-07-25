@@ -3,7 +3,11 @@ from enum import Enum
 import numpy as np
 import time
 from gsmini.msg import Shear
-
+import rospy
+from cv_bridge import CvBridge
+from sensor_msgs.msg import Image
+from rospy.numpy_msg import numpy_msg
+from rospy_tutorials.msg import Floats
 # Need to use with https://github.com/raghavauppuluri13/gsmini
 # For now, only raw image can be robustly used
 # Usage:
@@ -37,12 +41,6 @@ class TactileRecorder:
         init_node=True,
         is_debug=False,
     ):
-        import rospy
-        from cv_bridge import CvBridge
-        from sensor_msgs.msg import Image
-        from rospy.numpy_msg import numpy_msg
-        from rospy_tutorials.msg import Floats
-
         self.is_debug = is_debug
         self.bridge = CvBridge()
         self.modalities = modalities
@@ -56,7 +54,7 @@ class TactileRecorder:
         topics = [i for sublist in topics for i in sublist]
         for modality in self.modalities:
             modality_name = modality.value
-            topic_name = f"/puppet_{name}/gsmini_{modality_name}"
+            topic_name = f"/gsmini_{modality_name}"
             if topic_name not in topics:
                 raise ValueError(f"topic {topic_name} not found")
             setattr(self, f"{modality_name}_obs", None)
@@ -106,6 +104,7 @@ class TactileRecorder:
         setattr(self, f"{tac_modality.value}_nsecs", data.header.stamp.nsecs)
 
     def obs_cb_image(self, data):
+        #save the image to local folder
         return self.tactile_obs_cb(TactileModality.IMAGE, data)
 
     def obs_cb_depth(self, data):

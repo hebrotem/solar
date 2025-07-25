@@ -21,6 +21,19 @@ from deoxys.utils.io_devices import SpaceMouse
 from deoxys.utils.log_utils import get_deoxys_example_logger
 
 def main(vis_camera_idx = 0, frequency = 10):
+    dt = 1/frequency
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--interface-cfg", type=str, default="third_party/deoxys_control/deoxys/config/charmander.yml")
+    parser.add_argument("--controller-type", type=str, default="OSC_POSE")
+    parser.add_argument("--vendor-id", type=int, default=9583)
+    parser.add_argument("--product-id", type=int, default=50741)
+    parser.add_argument("--output-dir", type=str, default='data/debug')
+    args = parser.parse_args()
+    controller_type = "OSC_POSE"
+
+    with SharedMemoryManager() as shm_manager:
+        with KeystrokeCounter() as key_counter, \
             RealEnv(
                 # recording resolution
                 output_dir=args.output_dir,
@@ -56,6 +69,16 @@ def main(vis_camera_idx = 0, frequency = 10):
                 # calculate timing
                 t_cycle_end = t_start + (iter_idx + 1) * dt
 
+                t_command_target = t_cycle_end + dt
+
+                # pump obs
+                obs = env.get_obs()
+
+                # handle key presses
+                press_events = key_counter.get_press_events()
+                for key_stroke in press_events:
+                    if key_stroke == KeyCode(char='q'):
+                        # Exit program
                         stop = True
                     elif key_stroke == KeyCode(char='a'):
                         # Start recording
@@ -66,7 +89,7 @@ def main(vis_camera_idx = 0, frequency = 10):
                     elif key_stroke == KeyCode(char='b'):
                         # Stop recording
                         env.end_episode()
-                        key_counter.clear()action
+                        key_counter.clear()
                         is_recording = False
                         env.reset_pose()
                         while not env.is_reset_pose():
@@ -80,7 +103,7 @@ def main(vis_camera_idx = 0, frequency = 10):
                             env.drop_episode()
                             key_counter.clear()
                             is_recording = False
-                        # deleteaction
+                        # delete
                 stage = key_counter[Key.space]
 
                 # get teleop command
