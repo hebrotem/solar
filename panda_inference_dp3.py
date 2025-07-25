@@ -14,9 +14,11 @@ import scipy.spatial.transform as st
 from solar.panda_env.common.precise_sleep import precise_wait
 from solar.panda_env.real_world.real_inference_pointcloud_util import get_real_obs_dict
 from solar.panda_env.common.pytorch_util import dict_apply
-from diffusion_policy.workspace.base_workspace import BaseWorkspace
-from diffusion_policy.policy.base_image_policy import BaseImagePolicy
 from solar.panda_env.common.cv2_util import get_image_transform
+from solar.panda_env.real_world.real_env import RealEnv
+from solar.panda_env.real_world.keystroke_counter import (
+    KeystrokeCounter, Key, KeyCode
+)
 
 from deoxys.franka_interface import FrankaInterface
 from deoxys.utils.config_utils import get_default_controller_config
@@ -24,11 +26,9 @@ from deoxys.utils.input_utils import input2action
 from deoxys.utils.io_devices import SpaceMouse
 from deoxys.utils.log_utils import get_deoxys_example_logger
 import argparse
-from solar.panda_env.real_world.real_env import RealEnv
-from solar.panda_env.real_world.keystroke_counter import (
-    KeystrokeCounter, Key, KeyCode
-)
 
+from diffusion_policy.workspace.base_workspace import BaseWorkspace
+from diffusion_policy.policy.base_image_policy import BaseImagePolicy
 from diffusion_policy.workspace.base_workspace import BaseWorkspace
 from diffusion_policy.policy.robomimic_image_policy import RobomimicImagePolicy
 from diffusion_policy.dataset.base_dataset import BaseImageDataset
