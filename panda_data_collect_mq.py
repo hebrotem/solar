@@ -9,6 +9,9 @@ from solar.panda_env.common.precise_sleep import precise_wait
 from solar.panda_env.real_world.keystroke_counter import (
     KeystrokeCounter, Key, KeyCode
 )
+import sys
+import os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from solar.third_party.quest_teleop.meta_quest_controller import MetaQuestController
 
 import argparse
@@ -75,7 +78,6 @@ def main(vis_camera_idx = 0, frequency = 10):
 
                 # pump obs
                 obs = env.get_obs()
-
                 # handle key presses
                 press_events = key_counter.get_press_events()
                 for key_stroke in press_events:
@@ -107,19 +109,21 @@ def main(vis_camera_idx = 0, frequency = 10):
                             is_recording = False
                         # delete
                 stage = key_counter[Key.space]
-
-                # get teleop command
-                # action, grasp = input2action(
-                #     device=device,
-                #     controller_type=controller_type,
-                # )
-                device.update_joystick_state(
-                    hand_side='left',
-                    current_arm_pos=env.robot_interface.last_eef_pose[:3, 3],
-                    current_arm_ori=env.robot_interface.last_eef_pose[:3, :3]
-                )
-                action, gripper_control = device.input2action(controller_type=controller_type)
                 
+                if 'robot_eef_pose' in obs:
+                    current_pose_matrix = obs['robot_eef_pose'][-1].reshape(4, 4)
+                    current_arm_pos = current_pose_matrix[:3, 3]
+                    current_arm_ori = st.Rotation.from_matrix(current_pose_matrix[:3, :3]).as_quat()
+                else:
+                    current_arm_pos = np.array([0.0, 0.0, 0.0])
+                    current_arm_ori = np.array([0.0, 0.0, 0.0, 1.0])
+                device.update_joystick_state(
+                        hand_side='left',
+                        current_arm_pos=current_arm_pos,
+                        current_arm_ori=current_arm_ori
+                    )
+                action, gripper_control = device.input2action(controller_type=controller_type)
+                # print(f"Action: {action}, Gripper Control: {gripper_control}")
                 # execute teleop command
                 env.exec_actions(
                     actions=[action], # teleop action, 这个要和spacemouse对齐，根据controller_type来修改action

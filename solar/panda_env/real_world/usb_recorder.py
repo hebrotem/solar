@@ -70,7 +70,7 @@ class USBRecorder:
 
 
 if __name__ == "__main__":
-    recorder = USBRecorder(camera_id=0, resolution=(240, 320), is_debug=True)
+    recorder = USBRecorder(camera_id=2, resolution=(240, 320), is_debug=True)
     for _ in range(5):
         obs = recorder.get_obs()
         print("Got image of shape:", obs["image"].shape)

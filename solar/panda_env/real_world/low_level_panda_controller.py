@@ -306,7 +306,7 @@ class LowLevelPanda(mp.Process):
                     break
 
                 curr_action = self.action[-1,:].reshape(7)
-
+                print(f"Current action: {curr_action}")
                 robot_interface.control(
                         controller_type=self.args.controller_type,
                         action=curr_action,

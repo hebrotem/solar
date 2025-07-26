@@ -74,65 +74,6 @@ class MetaQuestHand(MetaQuest):
                 print(f"[Warning] JSON decode error: {e}")
                 continue
 
-    #TODO 感觉palm多余了，可以直接get_hand_joint_position获取
-    def get_hand_palm_position(self, hand_side: str) -> np.ndarray:
-        """Get hand palm position
-        Args:
-            hand_side: "left" or "right"
-        Returns:
-            Palm position as numpy array [x, y, z]
-        """
-        if hand_side not in self.hand_data:
-            raise ValueError(f"Invalid hand side: {hand_side}")
-        
-        hand = self.hand_data[hand_side]
-        if not hand.is_tracked or not hand.joints:
-            return np.zeros(3)
-        
-        # 获取手掌位置
-        palm_position = hand.get_palm_position()
-        
-        
-        # 应用坐标变换
-        pos_scaled = palm_position * self.pos_scale
-        
-        if self.use_headset_as_base_frame:
-            pos_scaled = pos_scaled - self.get_headset_position()
-        
-        pos_scaled += self.pos_offset[hand_side].to_array()
-        
-        return pos_scaled
-    
-    def get_hand_palm_orientation(self, hand_side: str) -> np.ndarray:
-        """Get hand palm orientation
-        Args:
-            hand_side: "left" or "right"
-        Returns:
-            Palm orientation as quaternion [x, y, z, w]
-        """
-        if hand_side not in self.hand_data:
-            raise ValueError(f"Invalid hand side: {hand_side}")
-        
-        hand = self.hand_data[hand_side]
-        if not hand.is_tracked or not hand.joints:
-            return np.array([0, 0, 0, 1])
-        
-        # 获取手掌朝向
-        palm_orientation = hand.get_palm_rotation()
-        
-        # 应用坐标变换
-        if self.use_headset_as_base_frame:
-            r_headset = R.from_quat(self.get_headset_orientation())
-            r_palm = R.from_quat(palm_orientation)
-            palm_orientation = (r_headset.inv() * r_palm).as_quat()
-        
-        # 应用朝向偏移
-        ori_offset = self.ori_offset[hand_side].to_array()
-        ori_adjusted = R.from_quat(palm_orientation) * R.from_quat(ori_offset).inv()
-        
-        return ori_adjusted.as_quat()
-    
-    #TODO 考虑fixed_palm的情况
     def get_hand_joint_position(self, hand_side: str, joint: HandJoint) -> np.ndarray:
         """Get specific hand joint position
         Args:
@@ -150,7 +91,6 @@ class MetaQuestHand(MetaQuest):
         
         joint_position = hand.get_joint_position(joint)
         
-        # TODO: 待验证
         if self.is_palm_fixed:
             joint_position = joint_position - hand.get_palm_position()
             palm_orientation = hand.get_palm_rotation()
@@ -162,6 +102,7 @@ class MetaQuestHand(MetaQuest):
         
         if self.use_headset_as_base_frame:
             pos_scaled = pos_scaled - self.get_headset_position()
+            pos_scaled = R.from_quat(self.get_headset_orientation()).inv().apply(pos_scaled)
         
         pos_scaled += self.pos_offset[hand_side].to_array()
         
@@ -186,7 +127,6 @@ class MetaQuestHand(MetaQuest):
         
         joint_orientation = hand.get_joint_rotation(joint)
 
-        # TODO: 待验证
         if self.is_palm_fixed:
             # 如果手掌固定，使用手掌的朝向来调整关节朝向
             palm_orientation = hand.get_palm_rotation()

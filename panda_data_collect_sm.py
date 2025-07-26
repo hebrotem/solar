@@ -86,7 +86,7 @@ def main(vis_camera_idx = 0, frequency = 10):
                         key_counter.clear()
                         is_recording = True
                         print('Recording!')
-                    elif key_stroke == KeyCode(cult="third_party/deoxys_control/deoxys/config/charmander.yml")har='b'):
+                    elif key_stroke == KeyCode(char='b'):
                         # Stop recording
                         env.end_episode()
                         key_counter.clear()

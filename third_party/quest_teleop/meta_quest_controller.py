@@ -2,7 +2,7 @@ import numpy as np
 import sys
 import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from teleop.meta_quest import MetaQuest
+from solar.third_party.quest_teleop.teleop.meta_quest import MetaQuest
 from typing import Dict
 from scipy.spatial.transform import Rotation as R
 
@@ -10,45 +10,60 @@ from scipy.spatial.transform import Rotation as R
 RIGHT = 'right'
 LEFT  = 'left'
 
+CONTROLLER_CONFIG = {
+    "left": {
+        "pos": np.array([0.0, 0.0, 0.0], dtype=np.float64),
+        "ori": np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+    },
+    "right": {
+        "pos": np.array([0.0, 0.0, 0.0], dtype=np.float64),
+        "ori": np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+    }
+}
+
 class MetaQuestController:
     def __init__(self):
         self.meta_quest = MetaQuest(use_headset_as_base_frame=True)
         self.meta_quest.set_pos_scale(1.0)
-        
+        self.meta_quest.set_offset(LEFT, 'ori', CONTROLLER_CONFIG[LEFT]['ori'])
+        self.meta_quest.set_offset(RIGHT, 'ori', CONTROLLER_CONFIG[RIGHT]['ori'])
+        self.meta_quest.set_offset(LEFT, 'pos', CONTROLLER_CONFIG[LEFT]['pos'])
+        self.meta_quest.set_offset(RIGHT, 'pos', CONTROLLER_CONFIG[RIGHT]['pos'])
+
         # Current state arrays
         self.joystick_ori: Dict[str, np.ndarray] = {
-            "left": np.array([0, 0, 0, 1], dtype=np.float64),
-            "right": np.array([0, 0, 0, 1], dtype=np.float64)
+            "left": CONTROLLER_CONFIG[LEFT]['ori'],
+            "right": CONTROLLER_CONFIG[RIGHT]['ori']
         }
         self.joystick_pos: Dict[str, np.ndarray] = {
-            "left": np.zeros(3, dtype=np.float64),
-            "right": np.zeros(3, dtype=np.float64)
+            "left": CONTROLLER_CONFIG[LEFT]['pos'],
+            "right": CONTROLLER_CONFIG[RIGHT]['pos']
         }
         
         # Control state tracking 
         self.unlock_pos: Dict[str, np.ndarray] = {
-            "left": np.zeros(3, dtype=np.float64),
-            "right": np.zeros(3, dtype=np.float64)
+            "left": CONTROLLER_CONFIG[LEFT]['pos'].copy(),
+            "right": CONTROLLER_CONFIG[RIGHT]['pos'].copy()
         }
         self.last_arm_pos: Dict[str, np.ndarray] = {
-            "left": np.zeros(3, dtype=np.float64),
-            "right": np.zeros(3, dtype=np.float64)
+            "left": CONTROLLER_CONFIG[LEFT]['pos'].copy(),
+            "right": CONTROLLER_CONFIG[RIGHT]['pos'].copy()
         }
         self.current_arm_pos: Dict[str, np.ndarray] = {
-            "left": np.zeros(3, dtype=np.float64),
-            "right": np.zeros(3, dtype=np.float64)
+            "left": CONTROLLER_CONFIG[LEFT]['pos'].copy(),
+            "right": CONTROLLER_CONFIG[RIGHT]['pos'].copy()
         }
         self.current_arm_ori: Dict[str, np.ndarray] = {
-            "left": np.array([0, 0, 0, 1], dtype=np.float64),
-            "right": np.array([0, 0, 0, 1], dtype=np.float64)
+            "left": CONTROLLER_CONFIG[LEFT]['ori'].copy(),
+            "right": CONTROLLER_CONFIG[RIGHT]['ori'].copy()
         }
         self.target_arm_pos: Dict[str, np.ndarray] = {
-            "left": np.zeros(3, dtype=np.float64),
-            "right": np.zeros(3, dtype=np.float64)
+            "left": CONTROLLER_CONFIG[LEFT]['pos'].copy(),
+            "right": CONTROLLER_CONFIG[RIGHT]['pos'].copy()
         }
         self.target_arm_ori: Dict[str, np.ndarray] = {
-            "left": np.array([0, 0, 0, 1], dtype=np.float64),
-            "right": np.array([0, 0, 0, 1], dtype=np.float64)
+            "left": CONTROLLER_CONFIG[LEFT]['ori'].copy(),
+            "right": CONTROLLER_CONFIG[RIGHT]['ori'].copy()
         }
 
         # Configuration
@@ -87,6 +102,7 @@ class MetaQuestController:
             # TODO: 设置可以镜像控制的功能,修改delta_pos
             self.target_arm_pos[hand_side] = self.last_arm_pos[hand_side] + delta_pos
             self.target_arm_ori[hand_side] = self.joystick_ori[hand_side]
+            print(f"Target ori for {hand_side}: {self.target_arm_ori[hand_side]}") # DEBUG
         else:
             # Controller not unlocked - save current state
             self.last_arm_pos[hand_side] = self.current_arm_pos[hand_side].copy()
@@ -97,15 +113,21 @@ class MetaQuestController:
         dpos = (self.target_arm_pos[LEFT] - self.current_arm_pos[LEFT]).flatten() * 10
 
         # Calculate delta rotation
+        drot = np.zeros(3, dtype=np.float64)
         d_rotation_mat = R.from_quat(self.target_arm_ori[LEFT]) * R.from_quat(self.current_arm_ori[LEFT]).inv()
-        if controller_type == "OSC_POSE":
-            drot = d_rotation_mat.as_euler('xyz', degrees=False)
-        if controller_type == "OSC_YAW":
-            drot = np.array([0, 0, d_rotation_mat.as_euler('xyz', degrees=False)[2]])
-        if controller_type == "OSC_POSITION":
-            drot = np.zeros(3, dtype=np.float64)
+        print(f"delta rotation matrix: {d_rotation_mat.as_quat()}")  # DEBUG
+        print(f"Current orientation: {self.current_arm_ori[LEFT]}, Target orientation: {self.target_arm_ori[LEFT]}") # DEBUG
+        # if controller_type == "OSC_POSE":
+        #     drot = d_rotation_mat.as_rotvec()
+        # if controller_type == "OSC_YAW":
+        #     drot = np.array([0, 0, d_rotation_mat.as_rotvec()[2]])
+        # if controller_type == "OSC_POSITION":
+        #     drot = np.zeros(3, dtype=np.float64)
         
         grasp = 1.0 if self.meta_quest.controller_data[LEFT].index_trigger > 0.5 else -1.0
+        grasp = np.array([grasp], dtype=np.float64)
+        dpos = np.clip(dpos, -1.0, 1.0)
+        drot = np.clip(drot, -0.5, 0.5)
         action = np.concatenate([dpos, drot, grasp])
         gripper_control = np.array(self.meta_quest.controller_data[LEFT].thumbstick.to_array())
         return action, gripper_control

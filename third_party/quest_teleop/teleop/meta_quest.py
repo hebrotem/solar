@@ -106,6 +106,7 @@ class MetaQuest:
         # if use_headset_as_base_frame is True, adjust position based on headset position
         if self.use_headset_as_base_frame:
             pos_scaled = pos_scaled - self.get_headset_position()
+            pos_scaled = R.from_quat(self.get_headset_orientation()).inv().apply(pos_scaled)
 
         # apply position offset
         pos_scaled += self.pos_offset[hand_side].to_array()
