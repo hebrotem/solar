@@ -39,10 +39,7 @@ class USBRecorder:
         ret, frame = self.cap.read()
         if not ret:
             raise RuntimeError("Failed to read image from camera")
-
-        if self.is_debug:
-            print(f"[DEBUG] Got image with shape: {frame.shape}")
-
+        
         # 强制转换为指定分辨率
         frame = cv2.resize(frame, (self.resolution[1], self.resolution[0]))
 
@@ -70,9 +67,10 @@ class USBRecorder:
 
 
 if __name__ == "__main__":
-    recorder = USBRecorder(camera_id=0, resolution=(240, 320), is_debug=True)
-    for _ in range(5):
+    recorder = USBRecorder(camera_id=7, resolution=(240, 320), is_debug=True)
+    for i in range(5):
         obs = recorder.get_obs()
         print("Got image of shape:", obs["image"].shape)
+        cv2.imwrite(f"/home/zhiyuan/Project/solar/data/{i}.png", obs["image"])
         time.sleep(1)
     recorder.release()

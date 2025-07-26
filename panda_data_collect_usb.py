@@ -28,7 +28,7 @@ def main(vis_camera_idx = 0, frequency = 10):
     parser.add_argument("--controller-type", type=str, default="OSC_POSE")
     parser.add_argument("--vendor-id", type=int, default=9583)
     parser.add_argument("--product-id", type=int, default=50741)
-    parser.add_argument("--output-dir", type=str, default='data/debug')
+    parser.add_argument("--output-dir", type=str, default='data/debug_usb')
     args = parser.parse_args()
     controller_type = "OSC_POSE"
 

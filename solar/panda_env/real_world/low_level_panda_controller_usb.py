@@ -231,7 +231,7 @@ class LowLevelPanda(mp.Process):
             # init pose
             controller_cfg = get_default_controller_config(controller_type=self.args.controller_type)
             
-            usb_recorder = USBRecorder(camera_id=0, resolution=(240, 320), is_debug=True)
+            usb_recorder = USBRecorder(camera_id=6, resolution=(240, 320), is_debug=True)
 
                 
             # main loop
@@ -343,7 +343,7 @@ class LowLevelPanda(mp.Process):
 
                 ###📌 add usb data to state ###
                 usb_obs = usb_recorder.get_obs()
-                for k, v in usb_obs.items(): 
+                for k, v in usb_obs.items():
                     if v is not None:
                         state[f"usb_{k}"] = v
                     else:

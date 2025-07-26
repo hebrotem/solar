@@ -51,7 +51,8 @@ DEFAULT_OBS_KEY_MAP = {
     'joint_states_d': 'robot_joint_vel',
     # timestamps
     'step_idx': 'step_idx',
-    'timestamp': 'timestamp'
+    'timestamp': 'timestamp',
+    'usb_image':"usb_image",
 }
 
 class RealEnv:
