@@ -13,6 +13,7 @@ import sys
 import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from solar.third_party.quest_teleop.meta_quest_controller import MetaQuestController
+from solar.third_party.track_sight_utils.tracksight_controller import TrackSightController
 
 import argparse
 import time
@@ -69,6 +70,7 @@ def main(vis_camera_idx = 0, frequency = 10):
             # device = SpaceMouse(vendor_id=args.vendor_id, product_id=args.product_id)
             # device.start_control()
             device = MetaQuestController()
+            gripper = TrackSightController()
 
             while not stop:
                 # calculate timing
@@ -111,12 +113,14 @@ def main(vis_camera_idx = 0, frequency = 10):
                 stage = key_counter[Key.space]
                 
                 if 'robot_eef_pose' in obs:
-                    current_pose_matrix = obs['robot_eef_pose'][-1].reshape(4, 4)
+                    current_pose_matrix = obs['robot_eef_pose'][-1].reshape(4, 4).T
                     current_arm_pos = current_pose_matrix[:3, 3]
                     current_arm_ori = st.Rotation.from_matrix(current_pose_matrix[:3, :3]).as_quat()
+                    # print(f"Current pose matrix: {current_pose_matrix}")  # DEBUG
                 else:
                     current_arm_pos = np.array([0.0, 0.0, 0.0])
-                    current_arm_ori = np.array([0.0, 0.0, 0.0, 1.0])
+                    current_arm_ori = np.array([1.0, 0.0, 0.0, 0.0])
+                    
                 device.update_joystick_state(
                         hand_side='left',
                         current_arm_pos=current_arm_pos,
@@ -125,6 +129,9 @@ def main(vis_camera_idx = 0, frequency = 10):
                 action, gripper_control = device.input2action(controller_type=controller_type)
                 # print(f"Action: {action}, Gripper Control: {gripper_control}")
                 # execute teleop command
+                
+                gripper.control_gripper(gripper_control)
+                
                 env.exec_actions(
                     actions=[action], # teleop action, 这个要和spacemouse对齐，根据controller_type来修改action
                     timestamps=[t_command_target-time.monotonic()+time.time()],

@@ -102,32 +102,37 @@ class MetaQuestController:
             # TODO: 设置可以镜像控制的功能,修改delta_pos
             self.target_arm_pos[hand_side] = self.last_arm_pos[hand_side] + delta_pos
             self.target_arm_ori[hand_side] = self.joystick_ori[hand_side]
-            print(f"Target ori for {hand_side}: {self.target_arm_ori[hand_side]}") # DEBUG
+            # print(f"Target ori for {hand_side}: {self.target_arm_ori[hand_side]}") # DEBUG
         else:
             # Controller not unlocked - save current state
             self.last_arm_pos[hand_side] = self.current_arm_pos[hand_side].copy()
             self.unlock_pos[hand_side] = self.meta_quest.get_joystick_position(hand_side).copy()
         
     def input2action(self, controller_type="OSC_POSE"):
+        if not self.is_joystick_unlocked(LEFT):
+            action = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0], dtype=np.float64)
+            gripper_control = np.zeros(2, dtype=np.float64)
+            return action, gripper_control
+        
         #TODO:待测试
         dpos = (self.target_arm_pos[LEFT] - self.current_arm_pos[LEFT]).flatten() * 10
-
+        # print(f"Target position: {self.target_arm_pos[LEFT]}, Current position: {self.current_arm_pos[LEFT]}")  # DEBUG
         # Calculate delta rotation
         drot = np.zeros(3, dtype=np.float64)
         d_rotation_mat = R.from_quat(self.target_arm_ori[LEFT]) * R.from_quat(self.current_arm_ori[LEFT]).inv()
-        print(f"delta rotation matrix: {d_rotation_mat.as_quat()}")  # DEBUG
-        print(f"Current orientation: {self.current_arm_ori[LEFT]}, Target orientation: {self.target_arm_ori[LEFT]}") # DEBUG
-        # if controller_type == "OSC_POSE":
-        #     drot = d_rotation_mat.as_rotvec()
-        # if controller_type == "OSC_YAW":
-        #     drot = np.array([0, 0, d_rotation_mat.as_rotvec()[2]])
-        # if controller_type == "OSC_POSITION":
-        #     drot = np.zeros(3, dtype=np.float64)
+        # print(f"delta rotation matrix: {d_rotation_mat.as_quat()}")  # DEBUG
+        # print(f"Current orientation: {self.current_arm_ori[LEFT]}, Target orientation: {self.target_arm_ori[LEFT]}") # DEBUG
+        if controller_type == "OSC_POSE":
+            drot = d_rotation_mat.as_rotvec()
+        if controller_type == "OSC_YAW":
+            drot = np.array([0, 0, d_rotation_mat.as_rotvec()[2]])
+        if controller_type == "OSC_POSITION":
+            drot = np.zeros(3, dtype=np.float64)
         
         grasp = 1.0 if self.meta_quest.controller_data[LEFT].index_trigger > 0.5 else -1.0
         grasp = np.array([grasp], dtype=np.float64)
         dpos = np.clip(dpos, -1.0, 1.0)
-        drot = np.clip(drot, -0.5, 0.5)
+        drot = np.clip(drot, -0.3, 0.3)
         action = np.concatenate([dpos, drot, grasp])
         gripper_control = np.array(self.meta_quest.controller_data[LEFT].thumbstick.to_array())
         return action, gripper_control

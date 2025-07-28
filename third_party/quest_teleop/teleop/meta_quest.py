@@ -122,13 +122,13 @@ class MetaQuest:
         if self.use_headset_as_base_frame:
             r_headset = R.from_quat(self.get_headset_orientation())
             r_ori = R.from_quat(ori_raw)
-            
-            ori_raw = (r_headset * r_ori).as_quat()
-            
+
+            ori_raw = (r_headset.inv() * r_ori).as_quat()
+
         # apply orientation offset
         ori_offset = self.ori_offset[hand_side].to_array()
-        ori_adjusted =  R.from_quat(ori_raw) * R.from_quat(ori_offset).inv()
-        
+        ori_adjusted = R.from_quat(ori_raw) * R.from_quat(ori_offset).inv()
+
         return ori_adjusted.as_quat()
 
     def set_pos_scale(self, scale: float):
