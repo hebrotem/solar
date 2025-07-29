@@ -67,10 +67,8 @@ def main(vis_camera_idx = 0, frequency = 10):
             stop = False
             is_recording = False
 
-            # device = SpaceMouse(vendor_id=args.vendor_id, product_id=args.product_id)
-            # device.start_control()
             device = MetaQuestController(is_mirror_control=True)
-            # gripper = TrackSightController()
+            gripper = TrackSightController()
 
             while not stop:
                 # calculate timing
@@ -131,8 +129,8 @@ def main(vis_camera_idx = 0, frequency = 10):
                 # print(f"Action: {action}, Gripper Control: {gripper_control}")
                 # execute teleop command
                 
-                # gripper.control_gripper(gripper_control)
-                
+                gripper.control_gripper(gripper_control)
+                action = np.concatenate((action, gripper_control), axis=0)
                 env.exec_actions(
                     actions=[action], # teleop action, 这个要和spacemouse对齐，根据controller_type来修改action
                     timestamps=[t_command_target-time.monotonic()+time.time()],

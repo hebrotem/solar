@@ -352,7 +352,7 @@ class RealEnv:
         # schedule waypoints
         for i in range(len(new_actions)):
             self.robot.schedule_waypoint(
-                pose=new_actions[i],
+                pose=new_actions[i][:7],
                 target_time=new_timestamps[i]
             )
 

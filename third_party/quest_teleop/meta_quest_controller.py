@@ -139,7 +139,8 @@ class MetaQuestController:
     def input2action(self, controller_type="OSC_POSE"):
         if not self.is_joystick_unlocked(LEFT):
             action = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0], dtype=np.float64)
-            gripper_control = np.zeros(2, dtype=np.float64)
+            # gripper can still be controlled when joystick is locked
+            gripper_control = np.array(self.meta_quest.controller_data[LEFT].thumbstick.to_array())
             return action, gripper_control
         
         dpos = (self.target_arm_pos[LEFT] - self.current_arm_pos[LEFT]).flatten() * 10
