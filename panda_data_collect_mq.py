@@ -24,7 +24,6 @@ from deoxys.utils.input_utils import input2action
 from deoxys.utils.io_devices import SpaceMouse
 from deoxys.utils.log_utils import get_deoxys_example_logger
 
-
 def main(vis_camera_idx = 0, frequency = 10):
     dt = 1/frequency
 
@@ -68,7 +67,7 @@ def main(vis_camera_idx = 0, frequency = 10):
             is_recording = False
 
             device = MetaQuestController(is_mirror_control=True)
-            gripper = TrackSightController()
+            # gripper = TrackSightController()
 
             while not stop:
                 # calculate timing
@@ -109,7 +108,6 @@ def main(vis_camera_idx = 0, frequency = 10):
                             is_recording = False
                         # delete
                 stage = key_counter[Key.space]
-                
                 if 'robot_eef_pose' in obs:
                     current_pose_matrix = obs['robot_eef_pose'][-1].reshape(4, 4).T
                     current_arm_pos = current_pose_matrix[:3, 3]
@@ -129,10 +127,10 @@ def main(vis_camera_idx = 0, frequency = 10):
                 # print(f"Action: {action}, Gripper Control: {gripper_control}")
                 # execute teleop command
                 
-                gripper.control_gripper(gripper_control)
+                # gripper.control_gripper(gripper_control)
                 action = np.concatenate((action, gripper_control), axis=0)
                 env.exec_actions(
-                    actions=[action], # teleop action, 这个要和spacemouse对齐，根据controller_type来修改action
+                    actions=[action],
                     timestamps=[t_command_target-time.monotonic()+time.time()],
                     stages=[stage])
                 precise_wait(t_cycle_end)

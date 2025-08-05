@@ -73,7 +73,6 @@ def main(vis_camera_idx = 0, frequency = 10):
 
                 # pump obs
                 obs = env.get_obs()
-
                 # handle key presses
                 press_events = key_counter.get_press_events()
                 for key_stroke in press_events:
