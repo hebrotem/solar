@@ -29,12 +29,12 @@ def main(vis_camera_idx = 0, frequency = 10):
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--interface-cfg", type=str, default="third_party/deoxys_control/deoxys/config/charmander.yml")
-    parser.add_argument("--controller-type", type=str, default="OSC_POSE")
+    parser.add_argument("--controller-type", type=str, default="OSC_YAW")
     parser.add_argument("--vendor-id", type=int, default=9583)
     parser.add_argument("--product-id", type=int, default=50741)
     parser.add_argument("--output-dir", type=str, default='data/debug_usb')
     args = parser.parse_args()
-    controller_type = "OSC_POSE"
+    controller_type = "OSC_YAW"
 
     with SharedMemoryManager() as shm_manager:
         with KeystrokeCounter() as key_counter, \
@@ -134,9 +134,11 @@ def main(vis_camera_idx = 0, frequency = 10):
                     device=device,
                     controller_type=controller_type,
                 )
-                if is_grasp:
-                    rotate = device.get_controller_state()["rotation"]
-                    gripper_control = np.array([rotate[1], rotate[0]])
+                if is_grasp == 1:
+                    rotate = device.get_controller_state()["raw_drotation"]
+                    rotate_scale = rotate * 200
+                    gripper_control = np.array([-rotate_scale[1], -rotate_scale[0]])
+                    print(f"is_grasp: {is_grasp}")
                 else:
                     gripper_control = np.array([0.0, 0.0])
                 # execute teleop command
