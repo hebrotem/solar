@@ -172,6 +172,7 @@ class SingleRealsense(mp.Process):
         for d in rs.context().devices:
             if d.get_info(rs.camera_info.name).lower() != 'platform camera':
                 serial = d.get_info(rs.camera_info.serial_number)
+                print("serial:",serial)
                 product_line = d.get_info(rs.camera_info.product_line)
                 if product_line == 'D400':
                     # only works with D400 series
@@ -370,6 +371,16 @@ class SingleRealsense(mp.Process):
                 #self.set_white_balance(3000)
                 #self.set_exposure(166,64)
                 frameset = pipeline.wait_for_frames()
+                # for i in range(20):
+                #     try:
+                #         frameset = pipeline.wait_for_frames(timeout_ms=5000)
+                #         break
+                #     except RuntimeError:
+                #         print(f"[WARN] RealSense frame timeout retry {i}")
+                #         time.sleep(0.1)
+                # else:
+                #     raise RuntimeError("RealSense failed to initialize stream")
+                
                 receive_time = time.time()
                 # align frames to color
                 frameset = align.process(frameset)
@@ -436,7 +447,12 @@ class SingleRealsense(mp.Process):
                     vis_data = put_data
                 elif self.vis_transform is not None:
                     vis_data = self.vis_transform(dict(data))
-                self.vis_ring_buffer.put(vis_data, wait=False)
+                try:
+                    self.vis_ring_buffer.put(vis_data, wait=False)
+                except TimeoutError:
+                    # Live visualization is best-effort. A saturated display
+                    # buffer must never stop the RealSense acquisition process.
+                    pass
                 
                 # record frame
                 rec_data = data

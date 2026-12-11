@@ -92,6 +92,7 @@ class SharedMemoryQueue:
         write_count = self.write_counter.load()
         n_data = write_count - read_count
         if n_data >= self.buffer_size:
+            print("Queue is full. Cannot put new data.")
             raise Full()
         
         next_idx = write_count % self.buffer_size

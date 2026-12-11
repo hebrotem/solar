@@ -88,20 +88,53 @@ class ReplayBuffer:
     """
     def __init__(self, 
             root: Union[zarr.Group, 
-            Dict[str,dict]]):
+            Dict[str,dict]],
+            repair_incomplete_tail: bool=False):
         """
         Dummy constructor. Use copy_from* and create_from* class methods instead.
         """
         assert('data' in root)
         assert('meta' in root)
         assert('episode_ends' in root['meta'])
-        for key, value in root['data'].items():
-            assert(value.shape[0] == root['meta']['episode_ends'][-1])
         self.root = root
+
+        episode_ends = root['meta']['episode_ends']
+        committed_len = int(episode_ends[-1]) if len(episode_ends) else 0
+        for key, value in root['data'].items():
+            actual_len = int(value.shape[0])
+            if actual_len < committed_len:
+                raise RuntimeError(
+                    f"Replay buffer array '{key}' has {actual_len} steps, "
+                    f"shorter than the committed length {committed_len}."
+                )
+            if actual_len > committed_len:
+                if not repair_incomplete_tail:
+                    raise RuntimeError(
+                        f"Replay buffer array '{key}' has an uncommitted tail: "
+                        f"{actual_len} steps versus committed length "
+                        f"{committed_len}. Reopen with "
+                        "repair_incomplete_tail=True to truncate it."
+                    )
+
+                old_shape = value.shape
+                new_shape = (committed_len,) + old_shape[1:]
+                if isinstance(value, zarr.Array):
+                    value.resize(new_shape)
+                else:
+                    value.resize(new_shape, refcheck=False)
+                print(
+                    f"[ReplayBuffer] repaired uncommitted tail for '{key}': "
+                    f"{old_shape[0]} -> {committed_len} steps",
+                    flush=True,
+                )
     
     # ============= create constructors ===============
     @classmethod
-    def create_empty_zarr(cls, storage=None, root=None):
+    def create_empty_zarr(
+            cls,
+            storage=None,
+            root=None,
+            repair_incomplete_tail: bool=False):
         if root is None:
             if storage is None:
                 storage = zarr.MemoryStore()
@@ -111,7 +144,10 @@ class ReplayBuffer:
         if 'episode_ends' not in meta:
             episode_ends = meta.zeros('episode_ends', shape=(0,), dtype=np.int64,
                 compressor=None, overwrite=False)
-        return cls(root=root)
+        return cls(
+            root=root,
+            repair_incomplete_tail=repair_incomplete_tail,
+        )
     
 
 
@@ -465,6 +501,14 @@ class ReplayBuffer:
         is_zarr = (self.backend == 'zarr')
 
         curr_len = self.n_steps
+        existing_keys = set(self.data.keys())
+        missing_keys = existing_keys.difference(data.keys())
+        if missing_keys:
+            raise ValueError(
+                "Episode is missing existing replay-buffer fields: "
+                f"{sorted(missing_keys)}"
+            )
+
         episode_length = None
         for key, value in data.items():
             assert(len(value.shape) >= 1)
@@ -474,34 +518,50 @@ class ReplayBuffer:
                 assert(episode_length == len(value))
         new_len = curr_len + episode_length
 
-        for key, value in data.items():
-            new_shape = (new_len,) + value.shape[1:]
-            # create array
-            if key not in self.data:
-                if is_zarr:
-                    cks = self._resolve_array_chunks(
-                        chunks=chunks, key=key, array=value)
-                    cpr = self._resolve_array_compressor(
-                        compressors=compressors, key=key, array=value)
-                    arr = self.data.zeros(name=key, 
-                        shape=new_shape, 
-                        chunks=cks,
-                        dtype=value.dtype,
-                        compressor=cpr)
+        try:
+            for key, value in data.items():
+                new_shape = (new_len,) + value.shape[1:]
+                # create array
+                if key not in self.data:
+                    if is_zarr:
+                        cks = self._resolve_array_chunks(
+                            chunks=chunks, key=key, array=value)
+                        cpr = self._resolve_array_compressor(
+                            compressors=compressors, key=key, array=value)
+                        arr = self.data.zeros(name=key,
+                            shape=new_shape,
+                            chunks=cks,
+                            dtype=value.dtype,
+                            compressor=cpr)
+                    else:
+                        # copy data to prevent modify
+                        arr = np.zeros(shape=new_shape, dtype=value.dtype)
+                        self.data[key] = arr
                 else:
-                    # copy data to prevent modify
-                    arr = np.zeros(shape=new_shape, dtype=value.dtype)
-                    self.data[key] = arr
-            else:
+                    arr = self.data[key]
+                    assert(value.shape[1:] == arr.shape[1:])
+                    # same method for both zarr and numpy
+                    if is_zarr:
+                        arr.resize(new_shape)
+                    else:
+                        arr.resize(new_shape, refcheck=False)
+                # copy data
+                arr[-value.shape[0]:] = value
+        except BaseException:
+            # episode_ends is the commit marker. Restore all arrays to the
+            # previous committed length if writing any field is interrupted.
+            for key in list(self.data.keys()):
+                if key not in existing_keys:
+                    del self.data[key]
+                    continue
                 arr = self.data[key]
-                assert(value.shape[1:] == arr.shape[1:])
-                # same method for both zarr and numpy
+                old_shape = arr.shape
+                rollback_shape = (curr_len,) + old_shape[1:]
                 if is_zarr:
-                    arr.resize(new_shape)
+                    arr.resize(rollback_shape)
                 else:
-                    arr.resize(new_shape, refcheck=False)
-            # copy data
-            arr[-value.shape[0]:] = value
+                    arr.resize(rollback_shape, refcheck=False)
+            raise
         
         # append to episode ends
         episode_ends = self.episode_ends

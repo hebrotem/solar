@@ -184,30 +184,34 @@ class SharedMemoryRingBuffer:
     
     def get_last_k(self, k:int, out=None) -> Dict[str, np.ndarray]:
         assert k <= self.get_max_k
+        count = self.counter.load()
+        effective_k = min(k, max(1, count))
         if out is None:
             out = self._allocate_empty(k)
         start_time = time.monotonic()
-        count = self.counter.load()
-        assert k <= count
-        curr_idx = (count - 1) % self.buffer_size
+
+        curr_idx = (count - 1) % self.buffer_size if count > 0 else 0
         for key, value in self.shared_arrays.items():
             arr = value.get()
             target = out[key]
+            target.fill(0)
 
-            end = curr_idx + 1
-            start = max(0, end - k)
-            target_end = k
-            target_start = target_end - (end - start)
-            target[target_start: target_end] = arr[start:end]
+            if count == 0:
+                continue
 
-            remainder = k - (end - start)
-            if remainder > 0:
-                # wrap around
-                end = self.buffer_size
-                start = end - remainder
-                target_start = 0
-                target_end = end - start
-                target[target_start: target_end] = arr[start:end]
+            if count >= effective_k:
+                indices = [(curr_idx - i) % self.buffer_size for i in range(effective_k)]
+                indices.reverse()
+                target[k-effective_k:k] = arr[indices]
+            else:
+                target[k-effective_k:k] = arr[
+                    [(curr_idx - i) % self.buffer_size for i in range(effective_k)][::-1]
+                ]
+
+            repeat_count = k - effective_k
+            if repeat_count > 0:
+                target[:repeat_count] = arr[curr_idx]
+
         end_time = time.monotonic()
         dt = end_time - start_time
         if dt > self.get_time_budget:

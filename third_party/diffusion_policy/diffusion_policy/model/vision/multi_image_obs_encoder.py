@@ -67,6 +67,37 @@ class MultiImageObsEncoder(ModuleAttrMixin):
                                 num_groups=x.num_features//16, 
                                 num_channels=x.num_features)
                         )
+
+                    in_ch = shape[0]  # (C, H, W)
+                    if hasattr(this_model, 'conv1') and isinstance(this_model.conv1, nn.Conv2d):
+                        if in_ch != this_model.conv1.in_channels:
+                            old_conv = this_model.conv1
+                            new_conv = nn.Conv2d(
+                                in_channels=in_ch,
+                                out_channels=old_conv.out_channels,
+                                kernel_size=old_conv.kernel_size,
+                                stride=old_conv.stride,
+                                padding=old_conv.padding,
+                                dilation=old_conv.dilation,
+                                groups=old_conv.groups,
+                                bias=(old_conv.bias is not None),
+                                padding_mode=old_conv.padding_mode,
+                            )
+                            # Smart init: average old weights across input channel dim, then repeat/crop to in_ch
+                            with torch.no_grad():
+                                if getattr(old_conv, "weight", None) is not None:
+                                    # old_conv.weight: (out_c, old_in, kH, kW)
+                                    w = old_conv.weight.data
+                                    base = w.mean(dim=1, keepdim=True)  # (out_c, 1, kH, kW)
+                                    if in_ch <= w.shape[1]:
+                                        new_conv.weight.copy_(base.repeat(1, in_ch, 1, 1))
+                                    else:
+                                        # need more channels than old: repeat and crop to in_ch
+                                        new_conv.weight.copy_(base.repeat(1, in_ch, 1, 1))
+                                if old_conv.bias is not None and new_conv.bias is not None:
+                                    new_conv.bias.copy_(old_conv.bias.data)
+                            this_model.conv1 = new_conv
+
                     key_model_map[key] = this_model
                 
                 # configure resize
@@ -159,6 +190,7 @@ class MultiImageObsEncoder(ModuleAttrMixin):
                     batch_size = img.shape[0]
                 else:
                     assert batch_size == img.shape[0]
+                # print("debug", img.shape[1:], self.key_shape_map[key])
                 assert img.shape[1:] == self.key_shape_map[key]
                 img = self.key_transform_map[key](img)
                 feature = self.key_model_map[key](img)

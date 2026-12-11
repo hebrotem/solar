@@ -29,11 +29,14 @@ def get_real_obs_dict(
             # THWC to TCHW
             obs_dict_np[key] = np.moveaxis(out_imgs,-1,1)
         elif type == 'low_dim':
-            this_data_in = env_obs[key]
-            if 'pose' in key and shape == (2,):
-                # take X,Y coordinates
-                this_data_in = this_data_in[...,[0,1]]
-            obs_dict_np[key] = this_data_in
+            if key == 'robot_eef_pose':
+                this_data_in = env_obs[key]
+                this_data_in = this_data_in.reshape(-1, 4, 4).transpose(0, 2, 1)
+                rot_mat = this_data_in[:, :3, :3]
+                trans = this_data_in[:, :3, 3]
+                quat = R.from_matrix(rot_mat).as_quat()
+                obs_dict_np[f"robot_eef_quat"] = quat.astype(np.float32)
+                obs_dict_np[f"robot_eef_pos"] = trans.astype(np.float32)
     return obs_dict_np
 
 
